@@ -10,9 +10,9 @@ function initialMode(): Mode {
   const asked = new URLSearchParams(location.search).get('view');
   if (asked === '2d' || asked === '3d') return asked;
   try {
-    return localStorage.getItem(STORAGE_KEY) === '3d' ? '3d' : '2d';
+    return localStorage.getItem(STORAGE_KEY) === '2d' ? '2d' : '3d';
   } catch {
-    return '2d'; // storage blocked
+    return '3d'; // storage blocked
   }
 }
 
@@ -25,8 +25,9 @@ function remember(mode: Mode) {
 }
 
 export interface ViewDom {
+  /** The 2D panel; the way back to 3D goes on top of it. */
+  app: HTMLElement;
   toolbar: HTMLElement;
-  help: HTMLElement;
 }
 
 /**
@@ -51,25 +52,24 @@ export class ViewSwitch {
   }
 
   /** Resolves once the chosen view is on screen, showing the synth switched off. */
-  async mount(ui: SynthUi, { toolbar, help }: ViewDom) {
+  async mount(ui: SynthUi, { app, toolbar }: ViewDom) {
     this.ui = ui;
     this.toolbar = toolbar;
     toolbar.before(this.toolbarHome);
-    const foot = document.createElement('div');
-    foot.className = 'foot';
+    const bar = document.createElement('div');
+    bar.className = 'view-bar';
     this.note.className = 'view-note';
     this.note.setAttribute('role', 'status');
     this.button.type = 'button';
-    this.button.className = 'led-btn';
-    this.button.textContent = '3D';
-    this.button.setAttribute('aria-label', '3D表示に切り替え');
+    this.button.className = 'view-btn';
+    this.button.textContent = '3Dに戻る';
     this.button.addEventListener('click', async () => {
       if (!(await this.enter3d())) return;
       remember('3d');
       this.stage?.el.querySelector<HTMLElement>('[data-to-2d]')?.focus();
     });
-    help.replaceWith(foot);
-    foot.append(help, this.note, this.button);
+    bar.append(this.note, this.button);
+    app.prepend(bar);
     if (this.startsIn3d) await this.enter3d();
     document.body.classList.remove('starts-3d');
   }
@@ -137,6 +137,6 @@ export class ViewSwitch {
     this.toolbarHome.after(this.toolbar);
     document.querySelector('.stage')?.remove();
     document.body.classList.remove('in-3d');
-    this.button.focus({ preventScroll: true });
+    this.button.focus(); // scrolls to the way back
   }
 }

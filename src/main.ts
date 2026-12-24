@@ -65,9 +65,23 @@ const gate = createGate({
 // Before the panel, so that Tab continues there once it is gone
 document.body.prepend(gate.el);
 app.inert = true;
-prepare().catch(() => {});
+prepare()
+  .catch(() => {})
+  .then(hideLoader);
 // A browser that ignored the first try, or suspended the sound later, gets another chance with every touch
 for (const type of ['pointerup', 'keydown']) window.addEventListener(type, () => !app.inert && engine?.resume(), true);
+
+/** The loading screen (index.html) goes once the start screen behind it has been drawn in its final form. */
+function hideLoader() {
+  const loader = document.getElementById('loader');
+  if (!loader) return;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      loader.classList.add('done');
+      setTimeout(() => loader.remove(), 300);
+    }),
+  );
+}
 
 /** Until the synth is fully in view after switching on. */
 const OPENING_MS = 1600;
@@ -538,7 +552,7 @@ async function build(engine: SynthEngine): Promise<Synth> {
   for (const c of [master, power, hold, wheels.pitch, wheels.mod]) controls.set(c.id, c);
   const ui: SynthUi = { controls, display, seqView: seqGrid, keyboard, notes, scale };
   if (import.meta.env.DEV) Object.assign(window, { __fk6: { engine, ui } });
-  await view.mount(ui, { toolbar, help });
+  await view.mount(ui, { app, toolbar });
 
   /** Silence without touching any setting or the recording. */
   function powerOff() {

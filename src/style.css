@@ -48,7 +48,7 @@ button {
 }
 
 /* ---------------------------------------------------------------- gate */
-/* The start screen: a flat picture of the power button, replaced by the 3D view once that is ready */
+/* The start screen: a flat picture of the power button, used when the 3D view is not behind it */
 .gate {
   position: fixed;
   inset: 0;
@@ -158,7 +158,6 @@ body:has(.gate:not([hidden])) {
 }
 .in-3d .gate-face {
   opacity: 0;
-  transition: opacity 0.2s;
 }
 @media (prefers-reduced-motion: reduce) {
   .gate-lamp {
@@ -741,15 +740,34 @@ body.dragging-file #app {
   outline: 2px dashed var(--amber);
 }
 
-.foot {
+.view-bar {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
-  margin: 6px 4px 0;
+  margin-bottom: 6px;
+}
+.view-btn {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+  background: #2a2015;
+  color: var(--amber);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-btn:hover {
+  background: #3a2b18;
+}
+.view-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }
 .help {
-  flex: 1;
-  margin: 0;
+  margin: 6px 4px 0;
   font-size: 9px;
   color: var(--cream-dim);
   letter-spacing: 0.04em;
@@ -776,7 +794,7 @@ body.dragging-file #app {
 .in-3d {
   overflow: hidden;
 }
-.in-3d .foot button {
+.in-3d .view-btn {
   display: none;
 }
 .stage {

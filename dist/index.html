@@ -14,14 +14,27 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <!-- Colour of the start screen, before the styles arrive -->
+    <!-- Loading screen: here so that it shows before scripts and styles arrive; removed by main.ts -->
     <style>
       html { background: #29241f; }
+      #loader {
+        position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 18px;
+        background: #29241f; color: #f1e4cc; font: 600 13px system-ui, sans-serif; letter-spacing: 0.12em;
+        transition: opacity 0.25s;
+      }
+      #loader.done { opacity: 0; pointer-events: none; }
+      #loader i {
+        width: 36px; height: 36px; border: 3px solid #f1e4cc33; border-top-color: #ffa51a; border-radius: 50%;
+        animation: loader-turn 0.9s linear infinite;
+      }
+      @keyframes loader-turn { to { rotate: 1turn; } }
+      @media (prefers-reduced-motion: reduce) { #loader i { animation: none; } }
     </style>
-    <script type="module" crossorigin src="/fake-prophet/assets/index-9r6O2Iqv.js"></script>
-    <link rel="stylesheet" crossorigin href="/fake-prophet/assets/index-Blm4676m.css">
+    <script type="module" crossorigin src="/fake-prophet/assets/index-HDauIuJJ.js"></script>
+    <link rel="stylesheet" crossorigin href="/fake-prophet/assets/index-BLkFfavA.css">
   </head>
   <body>
+    <div id="loader" role="status"><i aria-hidden="true"></i>LOADING</div>
     <div id="app"></div>
   </body>
 </html>

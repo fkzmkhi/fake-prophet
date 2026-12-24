@@ -37,7 +37,11 @@ export class Clock {
 
   onStep(fn: StepCallback) {
     this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
+    return () => {
+      this.listeners.delete(fn);
+      // Without listeners the next start begins at once instead of on the old grid
+      if (this.listeners.size === 0) this.stop();
+    };
   }
 
   start() {

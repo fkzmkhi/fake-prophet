@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: '/fk-6-synth/',
-  worker: { format: 'es' },
-  build: { target: 'es2022' },
+  base: "/fake-prophet/",
+  worker: { format: "es" },
+  build: { target: "es2022" },
 });

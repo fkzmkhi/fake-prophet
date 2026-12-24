@@ -35,7 +35,8 @@ export function labelWidth({ device }: Unit, text: string) {
 export function createPanelTexture({ device }: Unit, maxAnisotropy: number): THREE.CanvasTexture {
   const { panel, controls, sections, prints, printLines } = device;
   const style = STYLE[device.id];
-  const width = 4096;
+  // Close-ups on a phone need this much. Not more: older iPhones refuse a canvas above 16.7 million pixels.
+  const width = 6144;
   const s = width / panel.w; // px per cm
   const { canvas, ctx } = createCanvas(width, panel.h * s);
   const { height } = canvas;
@@ -57,9 +58,10 @@ export function createPanelTexture({ device }: Unit, maxAnisotropy: number): THR
   if (style.ground) {
     ctx.fillStyle = style.ground;
     ctx.fillRect(0, 0, width, height);
+    const speck = width / 2048;
     for (let i = 0; i < 60000; i++) {
       ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.018)' : 'rgba(0,0,0,.05)';
-      ctx.fillRect(Math.random() * width, Math.random() * height, 2, 2);
+      ctx.fillRect(Math.random() * width, Math.random() * height, speck, speck);
     }
   }
 
@@ -121,5 +123,10 @@ export function createPanelTexture({ device }: Unit, maxAnisotropy: number): THR
     ctx.fillStyle = INK[t.color];
     ctx.fillText(text, px(t.x - (t.align === 'center' ? w / 2 : 0)), py(t.y) + CAP_HALF * size * s);
   }
-  return canvasTexture(canvas, maxAnisotropy);
+  const texture = canvasTexture(canvas, maxAnisotropy);
+  // Painted once: give the memory back as soon as the GPU has its copy
+  texture.onUpdate = () => {
+    canvas.width = canvas.height = 0;
+  };
+  return texture;
 }

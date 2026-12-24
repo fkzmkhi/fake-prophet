@@ -31,10 +31,16 @@ export interface StageOptions {
   onLost(): void;
 }
 
-/** Below 40 fps the resolution goes down a step; judged over this many consecutive frames. */
+/** Below 40 fps the resolution while the view moves goes down a step; judged over this many consecutive frames. */
 const SLOW_MS = 25;
 const SLOW_FRAMES = 45;
 const PIXEL_RATIOS = [2, 1.5, 1];
+/** A lower resolution has to shorten the frames to this share; otherwise something else (30 fps in low power mode) sets the pace. */
+const WORTHWHILE = 0.85;
+/** A resting view is drawn as sharp as the screen allows. Only a really slow device gives that up. */
+const STILL_RATIOS = [3, 2];
+const STILL_SLOW_MS = 45;
+const STILL_AFTER_MS = 120;
 const FONTS = ['500 20px Inter', '600 20px Inter', '700 20px Inter', `500 20px ${MONO}`, `600 20px ${MONO}`];
 /** Labels are painted once, so it is worth waiting for the fonts, but not forever. */
 const FONT_WAIT_MS = 2500;
@@ -100,12 +106,18 @@ export async function createStage(ui: SynthUi, opts: StageOptions): Promise<Stag
     const model = hw.update(dt);
     if (model.shadow) studio.refreshShadows();
     if (view.changed) studio.setViewDistance(rig.current.dist);
+    watchMotion(view.changed);
     const draw = stale || view.changed || model.dirty;
     if (draw) {
       stale = false;
       renderer.render(scene, rig.camera);
       renders++;
       if (consecutive) watchSpeed(elapsed, now);
+      if (stale) {
+        // The resolution just changed, which cleared the canvas
+        stale = false;
+        renderer.render(scene, rig.camera);
+      }
     }
     updateTooltip(now);
 
@@ -133,7 +145,37 @@ export async function createStage(ui: SynthUi, opts: StageOptions): Promise<Stag
   let judgeFrom = 0;
   let frames = 0;
   let sum = 0;
-  const pixelRatio = () => Math.min(devicePixelRatio, PIXEL_RATIOS[quality]);
+  /** Average frame time before the last step down. */
+  let slowBefore = 0;
+  /** Lower resolutions turned out not to help. */
+  let paced = false;
+  let still = false;
+  let stillQuality = 0;
+  let stillTimer: number | undefined;
+  const pixelRatio = () => Math.min(devicePixelRatio, still ? STILL_RATIOS[stillQuality] : PIXEL_RATIOS[quality]);
+  const applyRatio = () => {
+    if (renderer.getPixelRatio() === pixelRatio()) return;
+    renderer.setPixelRatio(pixelRatio()); // clears the canvas
+    stale = true;
+    wake();
+  };
+  const setStill = (on: boolean) => {
+    if (on === still) return;
+    still = on;
+    sum = frames = 0;
+    applyRatio();
+  };
+  /** Called for every frame, before drawing. The last one of a move may be followed by none, hence the timer. */
+  const watchMotion = (moving: boolean) => {
+    if (opening.phase !== 'on') moving = true;
+    if (moving) setStill(false);
+    else if (still || stillTimer) return;
+    clearTimeout(stillTimer);
+    stillTimer = window.setTimeout(() => {
+      stillTimer = undefined;
+      if (visible && opening.phase === 'on') setStill(true);
+    }, STILL_AFTER_MS);
+  };
   const watchSpeed = (ms: number, now: number) => {
     // Leave out the start-up second and pauses such as a hidden tab
     if (now < judgeFrom || ms > 250) return;
@@ -141,10 +183,24 @@ export async function createStage(ui: SynthUi, opts: StageOptions): Promise<Stag
     if (++frames < SLOW_FRAMES) return;
     const average = sum / frames;
     sum = frames = 0;
+    if (still) {
+      if (average <= STILL_SLOW_MS || stillQuality === STILL_RATIOS.length - 1) return;
+      stillQuality++;
+      judgeFrom = now + 500;
+      return applyRatio();
+    }
+    if (paced) return;
+    if (slowBefore && average > slowBefore * WORTHWHILE) {
+      paced = true;
+      quality--;
+      return applyRatio();
+    }
+    slowBefore = 0;
     if (average <= SLOW_MS) return;
     const before = pixelRatio();
     while (quality < PIXEL_RATIOS.length - 1 && pixelRatio() === before) quality++;
     if (pixelRatio() === before) studio.setShadowSize(1024);
+    else slowBefore = average;
     judgeFrom = now + 500;
     resize();
   };
@@ -266,6 +322,9 @@ export async function createStage(ui: SynthUi, opts: StageOptions): Promise<Stag
       ui.keyboard.releaseAll();
       setFocus(null);
       visible = false;
+      clearTimeout(stillTimer);
+      stillTimer = undefined;
+      still = false;
       cancelAnimationFrame(frame);
       frame = last = 0;
     },

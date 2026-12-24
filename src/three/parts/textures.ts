@@ -70,7 +70,7 @@ function createLabelStrip(labels: readonly string[], cell: { w: number; h: numbe
 }
 
 /** cm size of one label cell and its texture resolution. */
-export const LABEL = { w: 3.2, h: 1, px: 80 } as const;
+export const LABEL = { w: 3.2, h: 1, px: 144 } as const;
 const labelFont = (size: number) => `600 ${size * LABEL.px}px ${SANS}`;
 const labelCell = { w: LABEL.w * LABEL.px, h: LABEL.h * LABEL.px };
 

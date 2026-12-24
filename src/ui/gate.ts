@@ -14,7 +14,7 @@ export interface GateHandlers {
 }
 
 /**
- * Start screen: the whole page is one power button. It draws a flat picture of the button until the
+ * Start screen: the whole page is one power button. It draws a flat picture of the button unless the
  * 3D view stands behind it (style.css, `.in-3d .gate-face`) and swallows every other input.
  */
 export function createGate(h: GateHandlers) {

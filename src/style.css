@@ -12,8 +12,8 @@
   --amber: #ffb347;
   --wood: #5a3b2a;
   --knob-body: #0f0f0f;
-  --wk: 30px;
-  --bk: 18px;
+  --wk: clamp(30px, calc((100vw - 170px) / 22), 60px);
+  --bk: calc(var(--wk) * 0.6);
   font-family: 'Inter', system-ui, sans-serif;
   color: var(--cream);
   background: var(--bg);
@@ -33,6 +33,7 @@ body {
 }
 
 #app {
+  align-self: flex-start;
   width: 100%;
   max-width: 1560px;
   background: var(--panel);
@@ -47,29 +48,122 @@ button {
 }
 
 /* ---------------------------------------------------------------- gate */
+/* The start screen: a flat picture of the power button, replaced by the 3D view once that is ready */
 .gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
   width: 100%;
-  padding: 64px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: center;
-  background: var(--panel-2);
-  color: var(--cream);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.gate b {
-  font-size: 40px;
-  letter-spacing: 0.1em;
-  color: var(--amber);
+.gate[hidden] {
+  display: none;
 }
-.gate span {
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--cream-dim);
+.gate:focus {
+  outline: none; /* the rim of the button lights up instead */
+}
+body:has(.gate:not([hidden])) {
+  overflow: hidden;
+}
+.gate-face {
+  --d: min(55vh, 81vw);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, #6a6259 0%, #463f37 32%, #332d26 65%, #29241f 100%);
+  color: #f1e4cc;
+  font-weight: 600;
+}
+.gate-face span {
+  position: absolute;
+}
+.gate-ring {
+  left: 50%;
+  top: 41%;
+  width: var(--d);
+  height: var(--d);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #1f1a16;
+  box-shadow:
+    inset 1px 1px 1px #8d857a,
+    calc(var(--d) * 0.03) calc(var(--d) * 0.04) calc(var(--d) * 0.07) #0008;
+}
+.gate-ring svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: currentColor;
+  font-size: 21.5px;
+  letter-spacing: 2.4px;
+}
+.gate-gap {
+  inset: 17.2%;
+  border-radius: 50%;
+  background: #080605;
+  transition: 0.15s;
+}
+.gate-cap {
+  inset: 20.3%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 72% 54%, #e9d3b5 0, #b7a68f 22%, transparent 48%),
+    linear-gradient(115deg, #d9cbb6, #7d7467 22%, #8d8375 70%, #c9c1b3);
+  box-shadow:
+    inset 0 0 calc(var(--d) * 0.02) #fff6,
+    calc(var(--d) * 0.012) calc(var(--d) * 0.02) calc(var(--d) * 0.03) #000a;
+  transition: scale 0.08s;
+}
+.gate-lamp {
+  inset: 41%;
+  border: calc(var(--d) * 0.012) solid #5a3a12;
+  border-radius: 50%;
+  background: #ffa51a;
+  box-shadow: 0 0 calc(var(--d) * 0.12) #ff962088;
+  animation: gate-breath 3.5s ease-in-out infinite;
+}
+@keyframes gate-breath {
+  50% {
+    opacity: 0.6;
+  }
+}
+.gate-label {
+  left: 50%;
+  top: calc(41% + var(--d) * 0.76);
+  translate: -50% -50%;
+  font-size: calc(var(--d) * 0.235);
+  letter-spacing: 0.02em;
+}
+.gate:hover .gate-gap,
+.gate:focus-visible .gate-gap,
+.gate.pressed .gate-gap {
+  background: #ffb84a;
+  box-shadow: 0 0 calc(var(--d) * 0.12) #ff962066;
+}
+.gate.pressed .gate-cap {
+  scale: 0.97;
+}
+.gate.pressed .gate-lamp {
+  animation: none;
+}
+.gate.leaving .gate-face {
+  opacity: 0;
+  transition: opacity 0.25s 0.08s;
+}
+.in-3d .gate-face {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-lamp {
+    animation: none;
+  }
 }
 
 /* ---------------------------------------------------------------- header */
@@ -138,7 +232,7 @@ button {
 .span-11 { grid-column: span 11; }
 .span-13 { grid-column: span 13; }
 
-@media (max-width: 1180px) {
+@media (max-width: 1380px) {
   .panel {
     display: flex;
     flex-wrap: wrap;
@@ -349,7 +443,7 @@ button {
   color: #fff;
 }
 
-/* ---------------------------------------------------------------- bottom: keyboard + seq grid */
+/* ---------------------------------------------------------------- bottom: keyboard */
 .bottom {
   margin-top: 6px;
   display: flex;
@@ -413,7 +507,7 @@ button {
 
 .keyboard {
   position: relative;
-  height: 96px;
+  height: 120px;
   width: calc(var(--white-count) * var(--wk));
   max-width: 100%;
   user-select: none;
@@ -479,7 +573,56 @@ button {
   background: #2e4a80;
   box-shadow: inset 0 -4px 0 var(--blue);
 }
+.key.auto.white {
+  background: #ffe6c2;
+  box-shadow: inset 0 -4px 0 var(--amber);
+}
+.key.auto.black {
+  background: #7a5220;
+  box-shadow: inset 0 -4px 0 var(--amber);
+}
+.key.held.white {
+  background: #e9eef8;
+  box-shadow: inset 0 -4px 0 #a9c4f5;
+}
+.key.held.black {
+  background: #222c40;
+  box-shadow: inset 0 -4px 0 #35548f;
+}
 
+/* ---------------------------------------------------------------- sequencer: a unit of its own, patched to the synth */
+.seq-unit {
+  position: relative;
+  /* Reaches over the synth's padding and wooden sides */
+  margin: 10px -22px -10px;
+  padding-top: 22px;
+  background: var(--bg);
+}
+.seq-unit::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 60px;
+  width: 34px;
+  height: 34px;
+  border: solid #3d3d3d;
+  border-width: 0 4px;
+  border-radius: 3px;
+}
+.seq-unit .sec {
+  position: relative;
+  padding: 8px 14px 12px;
+  background: var(--panel);
+  border-color: var(--line-2);
+  border-top: 3px solid #4a4a4a;
+}
+.seq-unit .sec-row {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.seq-unit .ctl-group-items {
+  max-width: 150px;
+}
 .seq-grid {
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
@@ -542,37 +685,8 @@ button {
 .scale-bar {
   flex: 0 0 auto;
 }
-.cam-bar {
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-}
-.cam-trigger {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-}
-.cam-zones {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  pointer-events: none;
-}
-.cam-zones.hidden {
-  display: none;
-}
-.cam-zones div {
-  flex: 1;
-  border-right: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(74, 140, 255, calc(var(--m, 0) * 0.45));
-}
-.cam-zones div.active {
-  box-shadow: inset 0 -3px 0 var(--amber);
-}
 .midi-bar,
-.scale-bar,
-.cam-bar {
+.scale-bar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -623,54 +737,321 @@ button {
   color: var(--cream-dim);
   white-space: nowrap;
 }
-.cam-preview {
-  position: relative;
-  width: 80px;
-  height: 60px;
-  background: #000;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  overflow: hidden;
-  flex: none;
-}
-.cam-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scaleX(-1);
-  display: block;
-}
-.cam-dot {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  border-radius: 50%;
-  background: var(--amber);
-  box-shadow: 0 0 6px var(--amber);
-  left: 50%;
-  top: 50%;
-  opacity: 0.3;
-  pointer-events: none;
-}
-.cam-lane {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: 8px;
-  border-left: 1px solid var(--line);
-}
-.cam-arrow {
-  color: var(--cream-dim);
-  font-size: 10px;
-}
 body.dragging-file #app {
   outline: 2px dashed var(--amber);
 }
 
-.help {
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 6px 4px 0;
+}
+.help {
+  flex: 1;
+  margin: 0;
   font-size: 9px;
   color: var(--cream-dim);
   letter-spacing: 0.04em;
+}
+.view-note {
+  font-size: 11px;
+  color: var(--amber);
+}
+
+/* ---------------------------------------------------------------- 3D view */
+.starts-3d,
+.in-3d {
+  background: #29241f;
+}
+/* The 2D panel leaves the picture but stays reachable with Tab and for screen readers */
+.starts-3d #app,
+.in-3d #app {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  opacity: 0;
+  pointer-events: none;
+}
+.in-3d {
+  overflow: hidden;
+}
+.in-3d .foot button {
+  display: none;
+}
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--cream);
+  animation: stage-in 0.4s ease-out;
+}
+.gate:not([hidden]) ~ .stage {
+  animation: none; /* the start screen in front of it does the fading */
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
+}
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dragging-file .stage::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 2px dashed var(--amber);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.stage-bar {
+  transition: opacity 0.35s;
+}
+.stage-ui.dark .stage-bar {
+  opacity: 0;
+  transition: none;
+}
+.stage-bar,
+.stage-help,
+.stage-tip {
+  position: absolute;
+  background: rgba(28, 27, 25, 0.94);
+  border: 1px solid rgba(232, 226, 208, 0.14);
+  border-radius: 10px;
+}
+.stage-bar {
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  min-height: 48px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.stage-slot {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.stage-views {
+  display: flex;
+  padding-left: 8px;
+  border-left: 1px solid rgba(232, 226, 208, 0.14);
+}
+.stage-tabs {
+  display: none;
+}
+.stage-btn {
+  position: relative;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--cream);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stage-btn:hover,
+.stage-btn[aria-expanded='true'] {
+  background: rgba(232, 226, 208, 0.1);
+}
+.stage-btn[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  height: 2px;
+  background: var(--blue);
+}
+.stage-key {
+  margin-right: 5px;
+  font: 500 11px 'IBM Plex Mono', monospace;
+  color: var(--cream-dim);
+}
+.stage :is(button, select):focus-visible {
+  outline: 2px solid #fff8e6;
+  outline-offset: 1px;
+}
+
+/* The MIDI and scale strips, borrowed from the 2D panel */
+.stage .toolbar {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.stage :is(.midi-bar, .scale-bar) {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.stage .midi-bar {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.stage .scale-bar {
+  padding: 0 8px;
+  border-left: 1px solid rgba(232, 226, 208, 0.14);
+  border-radius: 0;
+}
+.stage :is(.led-btn, .bar-select, .midi-title) {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.stage :is(.led-btn, .bar-select) {
+  height: 32px;
+}
+.stage .bar-select {
+  max-width: 96px;
+}
+.stage .midi-title {
+  white-space: nowrap;
+}
+.stage :is(.midi-name, .midi-time) {
+  font-size: 12px;
+}
+.stage .midi-time {
+  color: var(--amber);
+}
+.stage .midi-name {
+  flex: 0 1 auto;
+  min-width: 40px;
+}
+.stage .midi-progress {
+  min-width: 48px;
+}
+
+.stage-help {
+  right: 12px;
+  bottom: 68px;
+  width: 320px;
+  max-width: calc(100% - 24px);
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.stage-help dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+}
+.stage-help dt {
+  color: var(--amber);
+  white-space: nowrap;
+}
+.stage-help dd {
+  margin: 0;
+}
+.stage-tip {
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 10px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.stage-tip b {
+  font: 600 12px 'IBM Plex Mono', monospace;
+  color: var(--amber);
+}
+.stage-tip b:empty {
+  display: none;
+}
+.stage-ui [hidden] {
+  display: none;
+}
+
+@media (max-width: 1179px) {
+  .stage-bar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    row-gap: 8px;
+  }
+  .stage-slot {
+    flex-basis: 100%;
+  }
+  .stage-views {
+    margin-right: auto;
+    padding: 0;
+    border: 0;
+  }
+  .stage-help {
+    bottom: 112px;
+  }
+}
+@media (max-width: 999px) {
+  .stage .midi-title {
+    display: none;
+  }
+}
+@media (max-width: 859px) {
+  .stage-bar {
+    height: 56px;
+    padding: 0 8px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .stage-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  /* Folded groups open as a sheet above the bar */
+  .stage-slot,
+  .stage-views {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    margin: 0;
+    padding: 8px;
+    background: rgba(28, 27, 25, 0.94);
+    border: 1px solid rgba(232, 226, 208, 0.14);
+    border-radius: 10px;
+    flex-wrap: wrap;
+  }
+  [data-open='midi'] .stage-slot,
+  [data-open='scale'] .stage-slot,
+  [data-open='views'] .stage-views {
+    display: flex;
+  }
+  [data-open='midi'] .scale-bar,
+  [data-open='scale'] .midi-bar {
+    display: none;
+  }
+  .stage .toolbar {
+    flex: 1;
+    min-width: 0;
+  }
+  .stage :is(.midi-bar, .scale-bar) {
+    flex: 1;
+    flex-wrap: wrap;
+    border: 0;
+    padding: 0;
+  }
+  .stage-help {
+    bottom: 76px;
+  }
+}
+@media (pointer: coarse) {
+  .stage-btn,
+  .stage :is(.led-btn, .bar-select) {
+    height: 44px;
+    min-width: 44px;
+  }
 }

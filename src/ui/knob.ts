@@ -1,7 +1,12 @@
 import type { Curve } from '../audio/params';
+import { createEmitter, dragToNorm, wheelToNorm, type KnobControl } from './control';
 
 export interface KnobSpec {
   label: string;
+  id?: string;
+  section?: string;
+  /** Accessible name when the visible label alone is ambiguous. */
+  aria?: string;
   min: number;
   max: number;
   step?: number;
@@ -12,8 +17,7 @@ export interface KnobSpec {
   size?: 'sm' | 'md' | 'lg';
 }
 
-export interface KnobHandle {
-  el: HTMLElement;
+export interface KnobHandle extends KnobControl {
   set(v: number): void;
   get(): number;
 }
@@ -58,6 +62,10 @@ export function createKnob(
   const el = document.createElement('div');
   el.className = `knob knob-${spec.size ?? 'md'}`;
   el.tabIndex = 0;
+  el.setAttribute('role', 'slider');
+  el.setAttribute('aria-label', spec.aria ?? spec.label);
+  el.setAttribute('aria-valuemin', String(min));
+  el.setAttribute('aria-valuemax', String(max));
 
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 48 48');
@@ -94,67 +102,124 @@ export function createKnob(
     const from = spec.bipolar ? 0 : -SWEEP / 2;
     arc.setAttribute('d', arcPath(Math.min(from, deg), Math.max(from, deg), R + 4));
     el.title = `${spec.label}: ${fmt(value)}`;
+    el.setAttribute('aria-valuenow', String(value));
+    el.setAttribute('aria-valuetext', fmt(value));
   };
 
-  const commit = (v: number, notify = true) => {
+  const { emit, subscribe } = createEmitter();
+  const commit = (v: number) => {
     if (v === value) return;
     value = v;
     render();
-    if (notify) {
-      onChange(value);
-      onTouch?.(spec.label, fmt(value));
-    }
+    onChange(value);
+    onTouch?.(spec.label, fmt(value));
+    emit();
   };
 
+  /** Unrounded position while a gesture is running, so fine moves add up on stepped params. */
+  let raw: number | undefined;
+  const nudge = (d: number) => {
+    raw = Math.min(1, Math.max(0, (raw ?? toNorm(value)) + d));
+    commit(fromNorm(raw));
+  };
+  const endNudge = () => {
+    raw = undefined;
+  };
+  const jump = (v: number) => {
+    endNudge();
+    commit(v);
+  };
+  const reset = () => jump(defaultValue);
+  /** Arrow keys always reach the next step, however coarse. */
+  const keyStep = Math.max(0.02, (spec.step ?? 0) / (max - min));
+
   // ---- pointer drag (vertical) ----
-  let dragging = false;
-  let startY = 0;
-  let startNorm = 0;
+  let pointerId: number | undefined;
+  let lastY = 0;
   el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    dragging = true;
-    startY = e.clientY;
-    startNorm = toNorm(value);
+    if (e.button !== 0 || pointerId !== undefined) return;
+    pointerId = e.pointerId;
+    lastY = e.clientY;
+    endNudge();
     el.setPointerCapture(e.pointerId);
     el.classList.add('dragging');
     onTouch?.(spec.label, fmt(value));
     e.preventDefault();
   });
   el.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const px = e.shiftKey ? 1600 : 180;
-    commit(fromNorm(startNorm + (startY - e.clientY) / px));
+    if (e.pointerId !== pointerId) return;
+    nudge(dragToNorm(e.clientY - lastY, e.shiftKey));
+    lastY = e.clientY;
   });
-  const end = () => {
-    dragging = false;
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    pointerId = undefined;
+    endNudge();
     el.classList.remove('dragging');
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
-  el.addEventListener('dblclick', () => commit(defaultValue));
+  el.addEventListener('dblclick', reset);
+  let wheelTimer: number | undefined;
   el.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      const d = (e.deltaY > 0 ? -1 : 1) * (e.shiftKey ? 0.004 : 0.03);
-      commit(fromNorm(toNorm(value) + d));
+      nudge(wheelToNorm(e));
+      clearTimeout(wheelTimer);
+      wheelTimer = window.setTimeout(() => {
+        if (pointerId === undefined) endNudge();
+      }, 250);
     },
     { passive: false },
   );
   el.addEventListener('keydown', (e) => {
-    const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.02 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -0.02 : 0;
-    if (!d) return;
+    switch (e.key) {
+      case 'ArrowUp':
+      case 'ArrowRight':
+        jump(fromNorm(toNorm(value) + keyStep));
+        break;
+      case 'ArrowDown':
+      case 'ArrowLeft':
+        jump(fromNorm(toNorm(value) - keyStep));
+        break;
+      case 'Home':
+        jump(min);
+        break;
+      case 'End':
+        jump(max);
+        break;
+      case 'Delete':
+      case 'Backspace': // the key labelled "delete" on Mac keyboards
+        reset();
+        break;
+      default:
+        return;
+    }
     e.preventDefault();
-    commit(fromNorm(toNorm(value) + d));
   });
 
   render();
   return {
+    kind: 'knob',
+    id: spec.id ?? spec.label,
+    label: spec.label,
+    section: spec.section ?? '',
+    bipolar: spec.bipolar ?? false,
     el,
     set(v) {
+      if (v === value) return; // includes the echo of our own change
+      endNudge();
       value = v;
       render();
+      emit();
     },
     get: () => value,
+    norm: () => toNorm(value),
+    text: () => fmt(value),
+    nudge,
+    endNudge,
+    reset,
+    subscribe,
   };
 }

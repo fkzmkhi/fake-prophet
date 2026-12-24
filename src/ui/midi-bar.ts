@@ -27,7 +27,15 @@ export function createMidiBar(player: MidiPlayer, opts: MidiBarOptions = {}): HT
   name.className = 'midi-name';
   name.textContent = 'no file — drop a .mid anywhere';
 
-  const play = createLedButton({ label: 'Play' }, false, (on) => (on ? player.play() : player.stop()));
+  const play = createLedButton({ label: 'Play', aria: 'MIDI File Play' }, false, (on) => {
+    if (!on) return player.stop();
+    player.play();
+    // Without a song nothing starts and the player stays silent about it
+    if (!player.playing) {
+      play.set(false);
+      opts.onMessage?.('no file');
+    }
+  });
   const loop = createLedButton({ label: 'Loop' }, player.loop, (on) => (player.loop = on));
 
   const progress = document.createElement('div');
@@ -84,7 +92,7 @@ export function createMidiBar(player: MidiPlayer, opts: MidiBarOptions = {}): HT
   player.onChange(() => {
     play.set(player.playing);
     const dur = player.song?.duration ?? 0;
-    const pos = player.position;
+    const pos = Math.max(0, player.position); // negative until a loop restart is reached
     fill.style.width = dur ? `${(pos / dur) * 100}%` : '0%';
     time.textContent = `${fmtTime(pos)} / ${fmtTime(dur)}`;
   });

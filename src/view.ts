@@ -10,9 +10,9 @@ function initialMode(): Mode {
   const asked = new URLSearchParams(location.search).get('view');
   if (asked === '2d' || asked === '3d') return asked;
   try {
-    return localStorage.getItem(STORAGE_KEY) === '2d' ? '2d' : '3d';
+    return localStorage.getItem(STORAGE_KEY) === '3d' ? '3d' : '2d';
   } catch {
-    return '3d'; // storage blocked
+    return '2d'; // storage blocked
   }
 }
 

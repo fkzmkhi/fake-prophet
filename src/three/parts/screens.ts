@@ -5,7 +5,8 @@ import { ACTIVE, DIRTY, canvasTexture, createCanvas, shadowed, type Part, type P
 import { MONO } from './textures';
 import { WINDOWS } from './units';
 
-const S = 64; // px per cm
+/** px per cm. The step display is large and repainted with every step. */
+const RESOLUTION = { display: 128, steps: 64 };
 const BACKDROP = '#0d0a07';
 const BRIGHTNESS = 1.35;
 const FRAME_H = 0.12;
@@ -22,6 +23,7 @@ interface Screen {
 
 function createScreen(group: THREE.Group, id: 'display' | 'steps', maxAnisotropy: number, draw: (ctx: CanvasRenderingContext2D) => void): Screen {
   const { x, y, w, h, unit } = windowOf(id);
+  const S = RESOLUTION[id];
   const { canvas, ctx } = createCanvas(w * S, h * S);
   const texture = canvasTexture(canvas, maxAnisotropy);
   const frame = shadowed(
